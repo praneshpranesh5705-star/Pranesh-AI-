@@ -6,7 +6,7 @@ This is a separate, long-running Node.js 24+ service. The Next.js dashboard rema
 
 1. Deploy this folder to an always-on Node.js host that supports persistent disk storage.
 2. Set `WHATSAPP_SERVICE_TOKEN` to a long random secret.
-3. Set `WHATSAPP_AUTH_DIR` to a directory on the persistent disk (for example `/var/data/whatsapp-auth`).
+3. Attach a Railway volume at `/app/data` and set `WHATSAPP_AUTH_DIR=/app/data/whatsapp-auth`. The service also stores automation settings in `./data/settings.json`, so mounting `/app/data` persists both settings and the linked-device credentials.
 4. Optionally set `GEMINI_API_KEY` and `GEMINI_MODEL`.
 5. Set `WHATSAPP_ALLOWED_NUMBERS` to comma-separated international numbers (digits only). This allowlist is required before auto-reply can send anything.
 6. Run `npm install` and `npm start`.
