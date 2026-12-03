@@ -46,7 +46,15 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (chats.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+    if (chats.length) {
+      try {
+        const compact = chats.map(chat => ({ ...chat, messages: chat.messages.map(message => ({
+          ...message,
+          attachments: message.attachments?.map(file => ({ name: file.name, type: file.type, data: "", preview: undefined }))
+        })) }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+      } catch { /* Keep the active conversation usable if browser storage is full. */ }
+    }
   }, [chats]);
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, busy]);

@@ -24,6 +24,25 @@ const PROVIDERS: Record<string, { url: string; key: string | undefined; model: s
   },
 };
 
+async function extractPdfText(dataUrl: string): Promise<string> {
+  try {
+    const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const bytes = new Uint8Array(Buffer.from(base64, "base64"));
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+    const document = await pdfjs.getDocument({ data: bytes }).promise;
+    const pages: string[] = [];
+    for (let pageNumber = 1; pageNumber <= Math.min(document.numPages, 10); pageNumber++) {
+      const page = await document.getPage(pageNumber);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((item: { str?: string }) => item.str || "").join(" "));
+    }
+    return pages.join("\\n").slice(0, 22000);
+  } catch (error) {
+    console.error("PDF extraction failed:", error);
+    return "";
+  }
+}
+
 function dataUrlToText(dataUrl: string): string {
   const comma = dataUrl.indexOf(",");
   if (comma < 0) return "";
@@ -43,7 +62,7 @@ export async function POST(req: NextRequest) {
     if (!provider.key) return NextResponse.json({ error: "Add " + providerName.toUpperCase() + "_API_KEY in Vercel → Settings → Environment Variables, then redeploy." }, { status: 400 });
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30) return NextResponse.json({ error: "Please send a valid conversation (up to 30 messages)." }, { status: 400 });
 
-    const normalized = messages.slice(-16).map((message) => {
+    const normalized = await Promise.all(messages.slice(-16).map(async (message) => {
       if (!["user", "assistant"].includes(message.role) || typeof message.content !== "string") throw new Error("Invalid message format.");
       const attachments = Array.isArray(message.attachments) ? message.attachments : [];
       const content: Array<Record<string, unknown>> = [{ type: "text", text: message.content || "Please analyze the attached file(s)." }];
@@ -56,7 +75,7 @@ export async function POST(req: NextRequest) {
         } else if (file.type === "text/plain" || file.type === "text/markdown" || /\.(txt|md)$/i.test(file.name)) {
           content.push({ type: "text", text: "\n\nFile: " + file.name + "\n" + dataUrlToText(file.data).slice(0, 18000) });
         } else if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
-          content.push({ type: "text", text: "The user attached " + file.name + ". PDF text extraction is not enabled yet; ask them to export or paste the relevant text." });
+          const extracted = await extractPdfText(file.data);\n          content.push({ type: "text", text: extracted ? "\\n\\nPDF: " + file.name + "\\n" + extracted : "The attached PDF " + file.name + " could not be read (it may be scanned or password-protected). Ask the user to provide selectable text or images of the relevant pages." });
         }
       }
       return { role: message.role, content: content.length === 1 ? message.content : content };

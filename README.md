@@ -8,7 +8,7 @@ A personal, ChatGPT-style AI workspace built with Next.js 14, React and TypeScri
 - Multiple conversations saved in the current browser
 - Provider switcher for Google Gemini, Groq and OpenRouter
 - Text conversations with recent context
-- Image, TXT and Markdown attachments
+- Image, PDF (up to 10 pages of selectable text), TXT and Markdown attachments
 - Friendly provider/API error messages
 - API keys kept on the server (never use NEXT_PUBLIC_ for secrets)
 
@@ -41,7 +41,7 @@ Set the matching environment variable in Vercel → Project → Settings → Env
 
 - Chat history is stored only in this browser's local storage. It is not synced across devices or accounts.
 - Image analysis depends on the selected model supporting vision. Gemini is the recommended starting provider.
-- PDF files can currently be attached, but their text is not extracted yet. Use TXT or Markdown for document reading.
+- PDF text extraction covers up to 10 pages; scanned or password-protected PDFs may need OCR or a text export.
 - Provider quotas, model availability and free-tier limits are controlled by each provider and can change.
 - This starter is not yet a production SaaS: authentication, cloud history, streaming, rate limiting, usage metering, moderation and billing are not included.
 
