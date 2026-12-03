@@ -1,5 +1,5 @@
 import http from "node:http";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import pino from "pino";
 import makeWASocket, { Browsers, DisconnectReason, useMultiFileAuthState } from "@whiskeysockets/baileys";
@@ -65,7 +65,7 @@ async function connect(){
       if(connection==="close"){
         connected=false;connecting=false;
         const code=lastDisconnect?.error?.output?.statusCode;
-        if(code===DisconnectReason.loggedOut){qr=null;phone=null;name=null;lastError="WhatsApp logged out. Start connection and scan a new QR code.";log.warn("WhatsApp logged out; session credentials retained for manual reset");}
+        if(code===DisconnectReason.loggedOut){qr=null;phone=null;name=null;lastError="WhatsApp logged out. Start connection and scan a new QR code.";await rm(authDir,{recursive:true,force:true}).catch(()=>{});log.warn("WhatsApp logged out; old session credentials cleared");}
         else if(!stopping){lastError="WhatsApp disconnected; reconnecting…";clearTimeout(reconnectTimer);reconnectTimer=setTimeout(()=>connect().catch(()=>{}),3000);}
       }
     });
