@@ -1,49 +1,50 @@
 # Pranesh AI
 
-A standalone, ChatGPT-style AI assistant starter built with Next.js. It includes a responsive dark chat UI, local chat history, image/text-file attachments, and a provider switcher for OpenRouter, Gemini and Groq.
+A personal, ChatGPT-style AI workspace built with Next.js 14, React and TypeScript.
 
-## Requirements
+## Included
 
-- Node.js 20+
-- At least one provider API key
-- Git and a GitHub account for deployment
+- Responsive dark interface with mobile navigation
+- Multiple conversations saved in the current browser
+- Provider switcher for Google Gemini, Groq and OpenRouter
+- Text conversations with recent context
+- Image, TXT and Markdown attachments
+- Friendly provider/API error messages
+- API keys kept on the server (never use NEXT_PUBLIC_ for secrets)
 
 ## Run locally
+
+Use Node.js 20 or newer.
 
 ```bash
 npm install
 cp .env.example .env.local
-# Add one or more API keys to .env.local
+```
+
+Add at least one provider key to `.env.local`, then run:
+
+```bash
 npm run dev
 ```
 
 Open http://localhost:3000.
 
-## Provider setup
+## Provider keys
 
-- **OpenRouter:** create an API key at https://openrouter.ai/keys. The default model is a free model slug, but availability and rate limits are controlled by OpenRouter and the model provider.
-- **Gemini:** create a key at https://aistudio.google.com/apikey.
-- **Groq:** create a key at https://console.groq.com/keys.
+- Gemini: https://aistudio.google.com/apikey
+- Groq: https://console.groq.com/keys
+- OpenRouter: https://openrouter.ai/keys
 
-Never add API keys to frontend code or variables prefixed with `NEXT_PUBLIC_`. Add secrets to Vercel Project Settings → Environment Variables for deployment.
+Set the matching environment variable in Vercel → Project → Settings → Environment Variables. Redeploy after changing environment variables.
 
-## Current starter capabilities
+## Notes and limitations
 
-- Multi-provider selection (OpenRouter, Gemini, Groq)
-- Text chat with conversation context
-- Browser-local chat history
-- Image attachments passed to compatible vision models
-- TXT and Markdown file text extraction
-- PDF attachment selection (PDF text extraction is not implemented yet)
-- Responsive dark interface
-
-## Before public launch
-
-This is a development starter, not a production-ready paid SaaS. Chat history is currently stored in the browser only. Add Supabase Auth + database + Storage, server-side rate limiting, abuse protection, privacy controls, PDF extraction, streaming responses, billing, and usage metering before public launch. Verify the selected model supports image input; not every free model does.
+- Chat history is stored only in this browser's local storage. It is not synced across devices or accounts.
+- Image analysis depends on the selected model supporting vision. Gemini is the recommended starting provider.
+- PDF files can currently be attached, but their text is not extracted yet. Use TXT or Markdown for document reading.
+- Provider quotas, model availability and free-tier limits are controlled by each provider and can change.
+- This starter is not yet a production SaaS: authentication, cloud history, streaming, rate limiting, usage metering, moderation and billing are not included.
 
 ## Deployment
 
-1. Push this repository to GitHub.
-2. Import the repository into Vercel.
-3. Add provider API keys as encrypted environment variables.
-4. Deploy and test each provider independently.
+Import this repository into Vercel. Framework should be detected as Next.js and the root directory should remain `./`. Add at least one API key, then deploy.

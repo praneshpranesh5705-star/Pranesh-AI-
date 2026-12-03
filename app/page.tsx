@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, PanelLeftClose } from "lucide-react";
+
+type Attachment = { name: string; type: string; data: string; preview?: string };
+type Message = { role: "user" | "assistant"; content: string; attachments?: Attachment[] };
+type Chat = { id: string; title: string; messages: Message[]; updatedAt: number };
+
+const STORAGE_KEY = "pranesh-ai-chats-v1";
+const starters = [
+  ["Learn something", "Explain a difficult topic in simple words with an example."],
+  ["Write & create", "Help me write a clear and professional project proposal."],
+  ["Understand an image", "I want to upload an image and understand what is in it."],
+  ["Build a project", "Help me plan and build a useful website step by step."]
+];
+
+export default function Home() {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [input, setInput] = useState("");
+  const [provider, setProvider] = useState("gemini");
+  const [files, setFiles] = useState<Attachment[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  const active = chats.find(c => c.id === activeId);
+  const messages = active?.messages ?? [];
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Chat[];
+        if (Array.isArray(parsed) && parsed.length) {
+          setChats(parsed); setActiveId(parsed[0].id); return;
+        }
+      }
+    } catch { /* Ignore damaged local history and start clean. */ }
+    const id = crypto.randomUUID();
+    setChats([{ id, title: "New conversation", messages: [], updatedAt: Date.now() }]);
+    setActiveId(id);
+  }, []);
+
+  useEffect(() => {
+    if (chats.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  }, [chats]);
+
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, busy]);
+
+  function newChat() {
+    const id = crypto.randomUUID();
+    setChats(prev => [{ id, title: "New conversation", messages: [], updatedAt: Date.now() }, ...prev]);
+    setActiveId(id); setInput(""); setFiles([]); setError(""); setSidebarOpen(false);
+  }
+
+  function selectChat(id: string) { setActiveId(id); setError(""); setSidebarOpen(false); }
+
+  function deleteChat(id: string) {
+    const remaining = chats.filter(c => c.id !== id);
+    if (!remaining.length) {
+      const next = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
+      setChats([next]); setActiveId(next.id);
+    } else {
+      setChats(remaining);
+      if (activeId === id) setActiveId(remaining[0].id);
+    }
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!list) return;
+    const accepted = Array.from(list);
+    for (const file of accepted) {
+      if (file.size > 5 * 1024 * 1024) { setError(file.name + " is larger than 5 MB. Please choose a smaller file."); continue; }
+      const allowed = file.type.startsWith("image/") || ["text/plain", "text/markdown", "application/pdf"].includes(file.type) || /\.(txt|md|pdf)$/i.test(file.name);
+      if (!allowed) { setError("Please attach an image, PDF, TXT or Markdown file."); continue; }
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file);
+      }).catch(() => "");
+      if (data) setFiles(prev => [...prev, { name: file.name, type: file.type || "application/octet-stream", data, preview: file.type.startsWith("image/") ? data : undefined }]);
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  async function sendMessage(text = input) {
+    const trimmed = text.trim();
+    if ((!trimmed && !files.length) || busy || !activeId) return;
+    const outgoing: Message = { role: "user", content: trimmed, attachments: files };
+    const history = [...messages, outgoing];
+    setChats(prev => prev.map(c => c.id === activeId ? { ...c, title: c.messages.length ? c.title : (trimmed.slice(0, 42) || "Image conversation"), messages: history, updatedAt: Date.now() } : c));
+    setInput(""); setFiles([]); setError(""); setBusy(true);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, messages: history.map(m => ({ role: m.role, content: m.content, attachments: m.attachments?.map(({name,type,data}) => ({name,type,data})) })) })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "The request failed. Please try again.");
+      setChats(prev => prev.map(c => c.id === activeId ? { ...c, messages: [...c.messages, { role: "assistant", content: result.reply }], updatedAt: Date.now() } : c));
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Something went wrong.";
+      setError(message);
+    } finally { setBusy(false); }
+  }
+
+  return <main className="app-shell">
+    <aside className={sidebarOpen ? "sidebar open" : "sidebar"}>
+      <div className="brand"><div className="brand-mark"><Sparkles size={18}/></div><span>Pranesh <b>AI</b></span><button className="icon-button close-sidebar" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar"><X size={17}/></button></div>
+      <button className="new-chat" onClick={newChat}><Plus size={17}/> New chat <span>⌘ K</span></button>
+      <div className="side-caption">YOUR WORKSPACE</div>
+      <div className="chat-list">{chats.map(chat => <div className={chat.id === activeId ? "chat-row selected" : "chat-row"} key={chat.id}><button className="chat-select" onClick={() => selectChat(chat.id)}><MessageSquare size={15}/><span>{chat.title}</span></button><button className="delete-chat" onClick={() => deleteChat(chat.id)} aria-label="Delete conversation"><Trash2 size={14}/></button></div>)}</div>
+      <div className="sidebar-bottom"><div className="profile"><div className="profile-avatar">P</div><div><strong>Personal workspace</strong><small>Free plan · API usage may apply</small></div></div><p>Your conversations are saved in this browser.</p></div>
+    </aside>
+    {sidebarOpen && <button className="scrim" onClick={() => setSidebarOpen(false)} aria-label="Close menu"/>}
+    <section className="main-panel">
+      <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">AI ASSISTANT</span></div><div className="top-right"><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
+      <div className="conversation">
+        {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow">YOUR PERSONAL AI WORKSPACE</div><h1>What can I help<br/><span>you explore today?</span></h1><p className="welcome-copy">Think, create, learn and solve problems with Pranesh AI. Ask anything to get started.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
+        <div className="composer-area"><div className="composer">
+          {files.length > 0 && <div className="pending-files">{files.map((f,i) => <div className="pending-file" key={i}>{f.type.startsWith("image/") ? <ImageIcon size={14}/> : <Paperclip size={14}/>}<span>{f.name}</span><button onClick={() => setFiles(prev => prev.filter((_,j) => j !== i))} aria-label={"Remove " + f.name}><X size={13}/></button></div>)}</div>}
+          <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message Pranesh AI..." rows={2} aria-label="Message Pranesh AI"/>
+          <div className="composer-tools"><div className="tool-left"><button className="tool-button" onClick={() => fileRef.current?.click()}><Paperclip size={16}/> Attach</button><span className="attach-hint">Images · PDF · TXT · MD</span></div><button className="send-button" onClick={() => sendMessage()} disabled={busy || (!input.trim() && !files.length)} aria-label="Send message">{busy ? "Thinking…" : <>Send <Send size={15}/></>}</button></div>
+          <input ref={fileRef} type="file" accept="image/*,.pdf,.txt,.md" multiple hidden onChange={e => addFiles(e.target.files)}/>
+        </div><div className="disclaimer">Pranesh AI can make mistakes. Check important information. Avoid sharing sensitive personal data.</div>{error && <div className="error-message">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={14}/></button></div>}</div>
+      </div>
+    </section>
+  </main>;
+}
