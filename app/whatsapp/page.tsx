@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bot, CheckCircle2, Circle, Loader2, LogOut, MessageCircle, RefreshCw, Send, ShieldCheck, Smartphone, Wifi, WifiOff } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, LogOut, MessageCircle, RefreshCw, Send, ShieldCheck, Smartphone, Wifi, WifiOff } from "lucide-react";
 
 type Status = { connected?: boolean; connecting?: boolean; qr?: string | null; phone?: string | null; name?: string | null; error?: string | null; autoReply?: boolean };
 const TOKEN_KEY = "pranesh-ai-wa-dashboard-token";
@@ -32,6 +32,7 @@ export default function WhatsAppPage() {
 
   useEffect(()=>{const saved=sessionStorage.getItem(TOKEN_KEY);if(saved){setToken(saved);setTokenInput(saved);}},[]);
   useEffect(()=>{if(token) refresh();},[token,refresh]);
+  useEffect(()=>{if(!token||!status.connecting||status.connected)return;const timer=window.setInterval(()=>refresh(),2000);return()=>window.clearInterval(timer);},[token,status.connecting,status.connected,refresh]);
 
   async function run(action:string,payload?:Record<string,unknown>){
     setLoading(true);setNotice("");
