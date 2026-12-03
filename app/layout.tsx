@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Pranesh AI — Your AI workspace",
-  description: "A personal AI assistant for writing, learning, reasoning and exploring ideas.",
+  description: "A premium personal AI workspace for writing, learning, reasoning and exploring ideas.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
