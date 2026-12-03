@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, PanelLeftClose } from "lucide-react";
 
 type Attachment = { name: string; type: string; data: string; preview?: string };
@@ -124,7 +125,7 @@ export default function Home() {
     </aside>
     {sidebarOpen && <button className="scrim" onClick={() => setSidebarOpen(false)} aria-label="Close menu"/>}
     <section className="main-panel">
-      <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">AI ASSISTANT</span></div><div className="top-right"><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">AI ASSISTANT</span></div><div className="top-right"><Link href="/whatsapp" className="whatsapp-nav"><MessageSquare size={14}/> WhatsApp</Link><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
       <div className="conversation">
         {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow">YOUR PERSONAL AI WORKSPACE</div><h1>What can I help<br/><span>you explore today?</span></h1><p className="welcome-copy">Think, create, learn and solve problems with Pranesh AI. Ask anything to get started.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
         <div className="composer-area"><div className="composer">
