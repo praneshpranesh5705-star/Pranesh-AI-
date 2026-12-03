@@ -1,5 +1,5 @@
 import http from "node:http";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import pino from "pino";
 import makeWASocket, { Browsers, DisconnectReason, useMultiFileAuthState } from "@whiskeysockets/baileys";
@@ -103,6 +103,6 @@ const server=http.createServer(async(req,res)=>{
 
 await loadSettings();
 server.listen(port,host,()=>log.info({host,port},"Pranesh AI WhatsApp service listening"));
-if(process.env.WHATSAPP_AUTO_CONNECT==="true")connect().catch(()=>{});
+access(resolve(authDir,"creds.json")).then(()=>connect()).catch(()=>{});
 process.on("SIGTERM",async()=>{await disconnect();server.close(()=>process.exit(0));});
 process.on("SIGINT",async()=>{await disconnect();server.close(()=>process.exit(0));});
