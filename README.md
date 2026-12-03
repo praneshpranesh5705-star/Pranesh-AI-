@@ -48,3 +48,12 @@ Set the matching environment variable in Vercel → Project → Settings → Env
 ## Deployment
 
 Import this repository into Vercel. Framework should be detected as Next.js and the root directory should remain `./`. Add at least one API key, then deploy.
+
+
+## Personal WhatsApp integration (Baileys)
+
+A separate QR-based WhatsApp dashboard is available at `/whatsapp`. The long-running Baileys socket is isolated in `whatsapp-service/`; it must be deployed to an always-on Node.js 24+ host with persistent disk storage. Do not run the socket in Vercel serverless functions.
+
+See [WHATSAPP_INTEGRATION.md](./WHATSAPP_INTEGRATION.md) and [whatsapp-service/README.md](./whatsapp-service/README.md) for setup. Configure `WHATSAPP_SERVICE_URL`, `WHATSAPP_SERVICE_TOKEN`, and `WHATSAPP_DASHBOARD_TOKEN` as server-side Vercel environment variables. Auto-reply is disabled by default and requires an explicit sender allowlist on the service.
+
+**Notice:** Baileys is an unofficial WhatsApp Web integration. It is not endorsed by Meta and can break or result in session/account restrictions. Use cautiously; official WhatsApp Business Platform is recommended for business messaging.
