@@ -12,6 +12,10 @@ A personal, ChatGPT-style AI workspace built with Next.js 14, React and TypeScri
 - Friendly provider/API error messages
 - API keys kept on the server (never use NEXT_PUBLIC_ for secrets)
 
+## Telegram integration
+
+An Aiogram-based Telegram worker is available in [telegram-bot/README.md](./telegram-bot/README.md). It connects to the existing chat API through a shared-secret protected bridge. The website chat backend and interface remain in place.
+
 ## Run locally
 
 Use Node.js 20 or newer.
@@ -21,7 +25,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Add at least one provider key to `.env.local`, then run:
+Add at least one provider key to .env.local, then run:
 
 ```bash
 npm run dev
@@ -39,7 +43,8 @@ Set the matching environment variable in Vercel → Project → Settings → Env
 
 ## Notes and limitations
 
-- Chat history is stored only in this browser's local storage. It is not synced across devices or accounts.
+- Chat history is stored only in this browser. It is not synced across devices or accounts.
+- Telegram bot conversation context is held separately in worker memory and resets when the worker restarts.
 - Image analysis depends on the selected model supporting vision. Gemini is the recommended starting provider.
 - PDF text extraction covers up to 10 pages; scanned or password-protected PDFs may need OCR or a text export.
 - Provider quotas, model availability and free-tier limits are controlled by each provider and can change.
@@ -47,4 +52,4 @@ Set the matching environment variable in Vercel → Project → Settings → Env
 
 ## Deployment
 
-Import this repository into Vercel. Framework should be detected as Next.js and the root directory should remain `./`. Add at least one API key, then deploy.
+Import this repository into Vercel. Framework should be detected as Next.js and the root directory should remain `./`. Add at least one API key, then deploy. The Telegram polling worker must be deployed separately as a persistent Docker worker; see telegram-bot/README.md.
