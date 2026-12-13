@@ -243,7 +243,7 @@ export default function Home() {
       <button className="new-chat" onClick={newChat}><Plus size={17}/> New chat <span>⌘ K</span></button>
       <div className="side-caption">YOUR WORKSPACE</div>
       <div className="chat-list">{chats.map(chat => <div className={chat.id === activeId ? "chat-row selected" : "chat-row"} key={chat.id}><button className="chat-select" onClick={() => selectChat(chat.id)}><MessageSquare size={15}/><span>{chat.title}</span></button><button className="delete-chat" onClick={() => deleteChat(chat.id)} aria-label="Delete conversation"><Trash2 size={14}/></button></div>)}</div>
-      <div className="sidebar-bottom"><a className="account-entry" href="/account">{accountId ? "☁ Cloud sync · " + accountEmail : "Sign in · Account & cloud sync →"}</a><div className="profile"><div className="profile-avatar">P</div><div><strong>Personal workspace</strong><small>Free plan · API usage may apply</small></div></div><p>Your conversations are saved in this browser.</p></div>
+      <div className="sidebar-bottom"><a className="account-entry" href="/immersive">✦ Immersive Learning Studio →</a><a className="account-entry" href="/account">{accountId ? "☁ Cloud sync · " + accountEmail : "Sign in · Account & cloud sync →"}</a><div className="profile"><div className="profile-avatar">P</div><div><strong>Personal workspace</strong><small>Free plan · API usage may apply</small></div></div><p>Your conversations are saved in this browser.</p></div>
     </aside>
     {sidebarOpen && <button className="scrim" onClick={() => setSidebarOpen(false)} aria-label="Close menu"/>}
     <section className="main-panel">
