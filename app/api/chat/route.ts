@@ -11,7 +11,7 @@ type ChatMessage = { role: "user" | "assistant"; content: string; attachments?: 
 const PROVIDERS: Record<string, { url: string; key: string | undefined; model: string; label: string }> = {
   gemini: {
     label: "Google Gemini",
-    url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    url: "https://generativelanguage.googleapis.com/v1beta/models",
     key: process.env.GEMINI_API_KEY,
     model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
   },
@@ -202,23 +202,45 @@ export async function POST(req: NextRequest) {
       })
     );
 
-    const upstream = await fetch(provider.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
-      body: JSON.stringify({
-        model: provider.model,
-        messages: [
-          {
-            role: "system",
-            content: "You are Pranesh AI, a helpful, accurate, friendly general-purpose assistant. Answer clearly and honestly. Never claim to have read an attachment if its content was not provided.",
-          },
-          ...normalized,
-        ],
-        temperature: 0.7,
-        max_tokens: 1800,
-      }),
-      signal: AbortSignal.timeout(55000),
-    });
+    const systemPrompt = "You are Pranesh AI, a helpful, accurate, friendly general-purpose assistant. Answer clearly and honestly. Never claim to have read an attachment if its content was not provided.";
+    const isGemini = providerName === "gemini";
+    const upstream = await fetch(
+      isGemini ? provider.url + "/" + encodeURIComponent(provider.model) + ":generateContent" : provider.url,
+      {
+        method: "POST",
+        headers: isGemini
+          ? { "Content-Type": "application/json", "x-goog-api-key": provider.key! }
+          : { "Content-Type": "application/json", Authorization: "Bearer " + provider.key },
+        body: JSON.stringify(
+          isGemini
+            ? {
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents: normalized.map((message: any) => {
+                  const items = typeof message.content === "string"
+                    ? [{ type: "text", text: message.content }]
+                    : Array.isArray(message.content) ? message.content : [];
+                  const parts = items.flatMap((item: any) => {
+                    if (item.type === "image_url" && typeof item.image_url?.url === "string") {
+                      const match = item.image_url.url.match(/^data:([^;]+);base64,(.+)$/);
+                      return match ? [{ inlineData: { mimeType: match[1], data: match[2] } }] : [];
+                    }
+                    if (typeof item.text === "string" && item.text) return [{ text: item.text }];
+                    return [];
+                  });
+                  return { role: message.role === "assistant" ? "model" : "user", parts };
+                }).filter((message: any) => message.parts.length > 0),
+                generationConfig: { temperature: 0.7, maxOutputTokens: 1800 },
+              }
+            : {
+                model: provider.model,
+                messages: [{ role: "system", content: systemPrompt }, ...normalized],
+                temperature: 0.7,
+                max_tokens: 1800,
+              }
+        ),
+        signal: AbortSignal.timeout(55000),
+      }
+    );
 
     const result: any = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
@@ -229,7 +251,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const reply = result?.choices?.[0]?.message?.content;
+    const reply = isGemini
+      ? result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("\n")
+      : result?.choices?.[0]?.message?.content;
     const text = typeof reply === "string"
       ? reply
       : Array.isArray(reply)
