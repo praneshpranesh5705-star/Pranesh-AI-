@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { getSupabaseClient } from "@/lib/supabase";
-import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, Download, Copy } from "lucide-react";
+import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, Download, Copy, Mic, Volume2, VolumeX } from "lucide-react";
 
 type Attachment = { name: string; type: string; data: string; preview?: string };
 type Message = { id?: string; role: "user" | "assistant"; content: string; attachments?: Attachment[] };
@@ -28,6 +28,9 @@ export default function Home() {
   const [accountId, setAccountId] = useState("");
   const [accountEmail, setAccountEmail] = useState("");
   const [cloudReady, setCloudReady] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState("");
+  const recognitionRef = useRef<any>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -154,6 +157,43 @@ export default function Home() {
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, busy]);
 
+  useEffect(() => () => {
+    recognitionRef.current?.stop?.();
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel();
+  }, []);
+
+  function toggleVoiceInput() {
+    if (listening) { recognitionRef.current?.stop?.(); setListening(false); return; }
+    const speechWindow = window as any;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) { setError("Voice input is not supported in this browser. Try the latest Chrome browser."); return; }
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-IN";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results as any[]).map((item: any) => item[0]?.transcript || "").join(" ").trim();
+      if (transcript) setInput(current => current ? current + " " + transcript : transcript);
+    };
+    recognition.onerror = (event: any) => setError(event.error === "not-allowed" ? "Microphone permission was denied. Allow microphone access in your browser settings." : "Voice input failed. Please try again.");
+    recognition.onend = () => { setListening(false); recognitionRef.current = null; };
+    recognitionRef.current = recognition;
+    try { recognition.start(); setListening(true); setError(""); }
+    catch { setListening(false); setError("Could not start the microphone. Please try again."); }
+  }
+
+  function toggleSpeak(messageId: string, text: string) {
+    if (!("speechSynthesis" in window)) { setError("Text-to-speech is not supported in this browser."); return; }
+    if (speakingId === messageId) { window.speechSynthesis.cancel(); setSpeakingId(""); return; }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = navigator.language || "en-IN";
+    utterance.onend = () => setSpeakingId("");
+    utterance.onerror = () => setSpeakingId("");
+    setSpeakingId(messageId);
+    window.speechSynthesis.speak(utterance);
+  }
+
   function newChat() {
     const id = crypto.randomUUID();
     setChats(prev => [{ id, title: "New conversation", messages: [], updatedAt: Date.now() }, ...prev]);
@@ -249,11 +289,11 @@ export default function Home() {
     <section className="main-panel">
       <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">PERSONAL INTELLIGENCE</span><div className="top-status"><i/> Systems ready</div></div><div className="top-right"><button className="export-button" onClick={exportChat} disabled={!messages.length} title="Export this conversation as Markdown"><Download size={14}/> Export</button><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
       <div className="conversation">
-        {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow"><span className="eyebrow-line"/> YOUR PERSONAL AI WORKSPACE</div><h1>Your ideas deserve<br/><span>intelligence.</span></h1><p className="welcome-copy">A clearer way to think, create and get things done. Start a conversation with your personal AI workspace.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-heading"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.role === "assistant" && <button className="copy-message" onClick={() => navigator.clipboard.writeText(m.content).catch(() => setError("Clipboard access is unavailable in this browser."))} aria-label="Copy response" title="Copy response"><Copy size={13}/></button>}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
+        {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow"><span className="eyebrow-line"/> YOUR PERSONAL AI WORKSPACE</div><h1>Your ideas deserve<br/><span>intelligence.</span></h1><p className="welcome-copy">A clearer way to think, create and get things done. Start a conversation with your personal AI workspace.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-heading"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.role === "assistant" && <button className="copy-message" onClick={() => toggleSpeak(m.id || String(i), m.content)} aria-label={speakingId === (m.id || String(i)) ? "Stop reading response" : "Read response aloud"} title={speakingId === (m.id || String(i)) ? "Stop reading" : "Read aloud"}>{speakingId === (m.id || String(i)) ? <VolumeX size={13}/> : <Volume2 size={13}/>}</button><button className="copy-message" onClick={() => navigator.clipboard.writeText(m.content).catch(() => setError("Clipboard access is unavailable in this browser."))} aria-label="Copy response" title="Copy response"><Copy size={13}/></button>}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
         <div className="composer-area"><div className="composer">
           {files.length > 0 && <div className="pending-files">{files.map((f,i) => <div className="pending-file" key={i}>{f.type.startsWith("image/") ? <ImageIcon size={14}/> : <Paperclip size={14}/>}<span>{f.name}</span><button onClick={() => setFiles(prev => prev.filter((_,j) => j !== i))} aria-label={"Remove " + f.name}><X size={13}/></button></div>)}</div>}
           <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message Pranesh AI..." rows={2} aria-label="Message Pranesh AI"/>
-          <div className="composer-tools"><div className="tool-left"><button className="tool-button" onClick={() => fileRef.current?.click()}><Paperclip size={16}/> Attach</button><span className="attach-hint">Images · PDF · TXT · MD</span></div><button className="send-button" onClick={() => sendMessage()} disabled={busy || (!input.trim() && !files.length)} aria-label="Send message">{busy ? "Thinking…" : <>Send <Send size={15}/></>}</button></div>
+          <div className="composer-tools"><div className="tool-left"><button className="tool-button" onClick={() => fileRef.current?.click()}><Paperclip size={16}/> Attach</button><button className={listening ? "tool-button voice-active" : "tool-button"} onClick={toggleVoiceInput} aria-label={listening ? "Stop voice input" : "Start voice input"} title={listening ? "Listening… tap to stop" : "Speak your message"}><Mic size={16}/>{listening ? "Listening…" : "Voice"}</button><span className="attach-hint">Images · PDF · TXT · MD</span></div><button className="send-button" onClick={() => sendMessage()} disabled={busy || (!input.trim() && !files.length)} aria-label="Send message">{busy ? "Thinking…" : <>Send <Send size={15}/></>}</button></div>
           <input ref={fileRef} type="file" accept="image/*,.pdf,.txt,.md" multiple hidden onChange={e => addFiles(e.target.files)}/>
         </div><div className="disclaimer">Pranesh AI can make mistakes. Check important information. Avoid sharing sensitive personal data.</div>{error && <div className="error-message">{error}<button onClick={() => setError("")} aria-label="Dismiss error"><X size={14}/></button></div>}</div>
       </div>
