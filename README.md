@@ -6,6 +6,9 @@ A personal ChatGPT-style AI workspace built with Next.js 14, React and TypeScrip
 
 - Responsive dark interface with mobile navigation
 - Multiple conversations saved in the current browser
+- Futuristic account page with email registration, sign-in, sign-out and password reset email flow
+- Supabase Auth client configured with PKCE and persistent sessions
+- Cloud conversation/message tables protected by per-user Row Level Security policies
 - Provider switcher for Google Gemini, Groq and OpenRouter
 - Text conversations with recent context
 - Image, PDF (up to 10 pages of selectable text), TXT and Markdown attachments
@@ -33,6 +36,17 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+## Supabase account setup
+
+Set these public client variables in Vercel → Project → Settings → Environment Variables (and in `.env.local` for local development):
+
+- `NEXT_PUBLIC_SUPABASE_URL=https://okzbwuoxavmivqknvyan.supabase.co`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = the project's publishable key from Supabase → Project Settings → API Keys
+
+The account page is available at `/account`. Email confirmation and password reset emails use the redirect URL for your deployed site, so add your Vercel production and preview domains under Supabase → Authentication → URL Configuration → Redirect URLs. Never expose a Supabase secret/service-role key in the browser.
+
+The database foundation includes `pranesh_conversations` and `pranesh_messages`, both protected by RLS ownership policies. The current chat UI still uses browser-local history; cloud history synchronization is the next integration step and is not yet active.
 
 ## Provider keys
 
