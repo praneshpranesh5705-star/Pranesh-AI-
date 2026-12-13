@@ -73,7 +73,11 @@ export default function Home() {
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       setAccountId(session?.user?.id ?? "");
       setAccountEmail(session?.user?.email ?? "");
-      if (!session) setCloudReady(false);
+      if (!session) {
+        setCloudReady(false);
+        const signedOutChat: Chat = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
+        setChats([signedOutChat]); setActiveId(signedOutChat.id);
+      }
     });
     return () => data.subscription.unsubscribe();
   }, []);
