@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, PanelLeftClose } from "lucide-react";
+import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, Download, Copy } from "lucide-react";
 
 type Attachment = { name: string; type: string; data: string; preview?: string };
 type Message = { role: "user" | "assistant"; content: string; attachments?: Attachment[] };
@@ -78,6 +78,32 @@ export default function Home() {
     }
   }
 
+  function exportChat() {
+    if (!active) return;
+    const lines = [
+      "# " + active.title,
+      "",
+      "Exported from Pranesh AI · " + new Date(active.updatedAt).toLocaleString(),
+      "",
+      ...active.messages.flatMap(message => [
+        "## " + (message.role === "user" ? "You" : "Pranesh AI"),
+        "",
+        message.content || "",
+        ...(message.attachments?.length ? ["", "Attachments: " + message.attachments.map(file => file.name).join(", ")] : []),
+        "",
+      ]),
+    ];
+    const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (active.title || "pranesh-ai-chat").replace(/[^a-z0-9-_]+/gi, "-").slice(0, 60) + ".md";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function addFiles(list: FileList | null) {
     if (!list) return;
     const accepted = Array.from(list);
@@ -124,9 +150,9 @@ export default function Home() {
     </aside>
     {sidebarOpen && <button className="scrim" onClick={() => setSidebarOpen(false)} aria-label="Close menu"/>}
     <section className="main-panel">
-      <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">PERSONAL INTELLIGENCE</span><div className="top-status"><i/> Systems ready</div></div><div className="top-right"><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
+      <header className="topbar"><div className="top-left"><button className="icon-button mobile-menu" onClick={() => setSidebarOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="mobile-brand">Pranesh <b>AI</b></div><span className="top-label">PERSONAL INTELLIGENCE</span><div className="top-status"><i/> Systems ready</div></div><div className="top-right"><button className="export-button" onClick={exportChat} disabled={!messages.length} title="Export this conversation as Markdown"><Download size={14}/> Export</button><span className="model-label">Model provider</span><select value={provider} onChange={e => setProvider(e.target.value)} aria-label="AI provider"><option value="gemini">Google Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option></select></div></header>
       <div className="conversation">
-        {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow"><span className="eyebrow-line"/> YOUR PERSONAL AI WORKSPACE</div><h1>Your ideas deserve<br/><span>intelligence.</span></h1><p className="welcome-copy">A clearer way to think, create and get things done. Start a conversation with your personal AI workspace.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
+        {messages.length === 0 ? <div className="welcome"><div className="welcome-icon"><Bot size={27}/></div><div className="eyebrow"><span className="eyebrow-line"/> YOUR PERSONAL AI WORKSPACE</div><h1>Your ideas deserve<br/><span>intelligence.</span></h1><p className="welcome-copy">A clearer way to think, create and get things done. Start a conversation with your personal AI workspace.</p><div className="starter-grid">{starters.map(([title, prompt]) => <button key={title} className="starter-card" onClick={() => setInput(prompt)}><strong>{title}</strong><span>{prompt}</span></button>)}</div></div> : <div className="messages">{messages.map((m, i) => <article className={"message " + m.role} key={i}><div className="message-avatar">{m.role === "assistant" ? <Sparkles size={16}/> : "P"}</div><div className="message-content"><div className="message-heading"><div className="message-name">{m.role === "assistant" ? "PRANESH AI" : "YOU"}</div>{m.role === "assistant" && <button className="copy-message" onClick={() => navigator.clipboard.writeText(m.content).catch(() => setError("Clipboard access is unavailable in this browser."))} aria-label="Copy response" title="Copy response"><Copy size={13}/></button>}</div>{m.attachments?.length ? <div className="message-files">{m.attachments.map((f,j) => f.type.startsWith("image/") ? <img key={j} src={f.preview || f.data} alt={f.name}/> : <span key={j}>📎 {f.name}</span>)}</div> : null}<p>{m.content}</p></div></article>)}{busy && <article className="message assistant"><div className="message-avatar"><Sparkles size={16}/></div><div className="message-content"><div className="message-name">PRANESH AI</div><div className="typing"><i/><i/><i/></div></div></article>}<div ref={endRef}/></div>}
         <div className="composer-area"><div className="composer">
           {files.length > 0 && <div className="pending-files">{files.map((f,i) => <div className="pending-file" key={i}>{f.type.startsWith("image/") ? <ImageIcon size={14}/> : <Paperclip size={14}/>}<span>{f.name}</span><button onClick={() => setFiles(prev => prev.filter((_,j) => j !== i))} aria-label={"Remove " + f.name}><X size={13}/></button></div>)}</div>}
           <textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }} placeholder="Message Pranesh AI..." rows={2} aria-label="Message Pranesh AI"/>
