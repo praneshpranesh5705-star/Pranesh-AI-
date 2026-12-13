@@ -82,10 +82,10 @@ void loop() {
  function runSketch(){
   const next:Record<number,number>={...gpio};
   const errors:string[]=[];
-  const statements=sketch.split(/\\r?\\n/).map(line=>line.replace(/\\/\\*.*?\\*\\//g,"").replace(/\\/\\/.*$/,"").trim()).filter(Boolean);
-  const commands=statements.filter(line=>/^(digitalWrite|analogWrite)\\s*\\(/.test(line));
+  const statements=sketch.split(/\r?\n/).map(line=>line.replace(/\/\*.*?\*\//g,"").replace(/\/\/.*$/,"").trim()).filter(Boolean);
+  const commands=statements.filter(line=>/^(digitalWrite|analogWrite)\s*\(/.test(line));
   for(const line of commands){
-   const m=line.match(/^(digitalWrite|analogWrite)\\s*\\(\\s*(\\d+)\\s*,\\s*(HIGH|LOW|\\d+)\\s*\\)\\s*;?$/);
+   const m=line.match(/^(digitalWrite|analogWrite)\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|\d+)\s*\)\s*;?$/);
    if(!m){errors.push("Unsupported command: "+line);continue;}
    const pinNumber=Number(m[2]);
    if(![18,19,21,22].includes(pinNumber)){errors.push("GPIO "+pinNumber+" is not exposed in this starter simulator.");continue;}
