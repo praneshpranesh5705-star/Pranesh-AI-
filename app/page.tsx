@@ -108,28 +108,15 @@ export default function Home() {
         }));
         setChats(mapped); setActiveId(mapped[0]?.id || "");
       } else {
-        let local: Chat[] = [];
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) local = JSON.parse(raw) as Chat[];
-        } catch { /* Ignore unreadable local history. */ }
-        if (!local.length) local = [{ id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() }];
-        const rows = local.map(chat => ({ id: chat.id, user_id: accountId, title: chat.title || "New conversation", updated_at: new Date(chat.updatedAt || Date.now()).toISOString() }));
-        const { error: importError } = await supabase!.from("pranesh_conversations").upsert(rows);
+        // Never import browser-local history automatically: this device may have
+        // been used by another account. Start a clean private cloud conversation.
+        const fresh: Chat = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
+        const { error: createError } = await supabase!.from("pranesh_conversations").insert({
+          id: fresh.id, user_id: accountId, title: fresh.title
+        });
         if (cancelled) return;
-        if (importError) { setError("Local chats could not be moved to cloud: " + importError.message); return; }
-        const messageRows = local.flatMap(chat => chat.messages.map(message => ({
-          id: message.id || crypto.randomUUID(), conversation_id: chat.id, user_id: accountId,
-          role: message.role, content: message.content || "",
-          attachments: (message.attachments || []).map(file => ({ name: file.name, type: file.type }))
-        })));
-        if (messageRows.length) {
-          const { error: importMessagesError } = await supabase!.from("pranesh_messages").upsert(messageRows);
-          if (cancelled) return;
-          if (importMessagesError) { setError("Some local messages could not be imported: " + importMessagesError.message); return; }
-        }
-        const normalized = local.map(chat => ({ ...chat, messages: chat.messages.map(message => ({ ...message, id: message.id || crypto.randomUUID() })) }));
-        setChats(normalized); setActiveId(normalized[0].id);
+        if (createError) { setError("A cloud conversation could not be created: " + createError.message); return; }
+        setChats([fresh]); setActiveId(fresh.id);
       }
       if (!cancelled) setCloudReady(true);
     }
