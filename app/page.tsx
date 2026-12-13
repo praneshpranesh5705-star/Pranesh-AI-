@@ -93,7 +93,7 @@ export default function Home() {
         "",
       ]),
     ];
-    const blob = new Blob([lines.join("\\n")], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
