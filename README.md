@@ -46,7 +46,7 @@ Set these public client variables in Vercel → Project → Settings → Environ
 
 The account page is available at `/account`. Email confirmation and password reset emails use the redirect URL for your deployed site, so add your Vercel production and preview domains under Supabase → Authentication → URL Configuration → Redirect URLs. Never expose a Supabase secret/service-role key in the browser.
 
-The database foundation includes `pranesh_conversations` and `pranesh_messages`, both protected by RLS ownership policies. The current chat UI still uses browser-local history; cloud history synchronization is the next integration step and is not yet active.
+The database foundation includes `pranesh_conversations` and `pranesh_messages`, both protected by RLS ownership policies. The chat UI syncs signed-in conversations and message text to these tables. Browser-local chats are not automatically imported into a new account, preventing accidental transfer of another person's local history. Attachment names and types are synced; file bytes remain temporary and are not uploaded to cloud storage yet.
 
 ## Provider keys
 
