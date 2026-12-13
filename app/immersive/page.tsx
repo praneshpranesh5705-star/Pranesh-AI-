@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Atom, BookOpen, Bot, ChevronRight, Compass, FlaskConical, Leaf, Lightbulb, LoaderCircle, Play, Search, Sparkles, Volume2, Waves, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Compass, Lightbulb, LoaderCircle, Search, Sparkles } from "lucide-react";
 import "./immersive.css";
 
 type Lesson = { id:string; title:string; category:string; subtitle:string; icon:string; accent:string; intro:string; steps:{title:string;body:string;detail:string}[] };
@@ -46,7 +46,7 @@ export default function ImmersiveStudio(){
  const filtered=useMemo(()=>lessons.filter(x=>category==="All"||x.category===category),[category]);
  const current=lesson.steps[step];
  function choose(id:string){setSelected(id);setStep(0);setAnswer("");setError("");}
- async function createExploration(e:React.FormEvent){e.preventDefault();const value=topic.trim();if(!value||busy)return;setBusy(true);setError("");setAnswer("");setCustom(value);try{const res=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:"gemini",messages:[{role:"user",content:"Create an accurate, beginner-friendly immersive learning exploration for this topic: "+value+". Explain it as a guided journey with: a short overview, 4 clearly numbered stages, what the learner should notice at each stage, one real-world connection, and a safety note if relevant. Use plain language and do not claim a 3D simulation is running. Keep it under 550 words."}]})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not create this exploration.");setAnswer(data.reply||"No explanation was returned.");}catch(err){setError(err instanceof Error?err.message:"Something went wrong.");}finally{setBusy(false);}}
+ async function createExploration(e:FormEvent){e.preventDefault();const value=topic.trim();if(!value||busy)return;setBusy(true);setError("");setAnswer("");setCustom(value);try{const res=await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({provider:"gemini",messages:[{role:"user",content:"Create an accurate, beginner-friendly immersive learning exploration for this topic: "+value+". Explain it as a guided journey with: a short overview, 4 clearly numbered stages, what the learner should notice at each stage, one real-world connection, and a safety note if relevant. Use plain language and do not claim a 3D simulation is running. Keep it under 550 words."}]})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not create this exploration.");setAnswer(data.reply||"No explanation was returned.");}catch(err){setError(err instanceof Error?err.message:"Something went wrong.");}finally{setBusy(false);}}
  return <main className="immersive-shell">
   <header className="immersive-top"><Link href="/" className="back-home"><ArrowLeft size={17}/> <span>Back to chat</span></Link><div className="immersive-brand"><span className="brand-glyph"><Sparkles size={17}/></span> PRANESH <b>AI</b><i> / IMMERSIVE STUDIO</i></div><span className="beta-pill">BETA</span></header>
   <section className="immersive-hero"><div className="eyebrow"><span/> INTERACTIVE LEARNING SPACE</div><h1>Step inside.<br/><em>Understand deeply.</em></h1><p>Explore how the world works through guided visual lessons, interactive stages and AI-created explanations.</p><div className="hero-stats"><span><Compass size={14}/> Guided journeys</span><span><BookOpen size={14}/> Learn step by step</span><span><Sparkles size={14}/> AI topic creator</span></div></section>
