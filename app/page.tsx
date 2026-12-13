@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getSupabaseClient } from "@/lib/supabase";
 import { Bot, Plus, Send, Paperclip, Image as ImageIcon, Trash2, Menu, Sparkles, X, MessageSquare, Download, Copy } from "lucide-react";
 
 type Attachment = { name: string; type: string; data: string; preview?: string };
-type Message = { role: "user" | "assistant"; content: string; attachments?: Attachment[] };
+type Message = { id?: string; role: "user" | "assistant"; content: string; attachments?: Attachment[] };
 type Chat = { id: string; title: string; messages: Message[]; updatedAt: number };
 
 const STORAGE_KEY = "pranesh-ai-chats-v1";
@@ -24,6 +25,9 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [accountId, setAccountId] = useState("");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [cloudReady, setCloudReady] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -36,7 +40,8 @@ export default function Home() {
       if (saved) {
         const parsed = JSON.parse(saved) as Chat[];
         if (Array.isArray(parsed) && parsed.length) {
-          setChats(parsed); setActiveId(parsed[0].id); return;
+          const normalized = parsed.map(chat => ({ ...chat, messages: chat.messages.map(message => ({ ...message, id: message.id || crypto.randomUUID() })) }));
+          setChats(normalized); setActiveId(normalized[0].id); return;
         }
       }
     } catch { /* Ignore damaged local history and start clean. */ }
@@ -57,6 +62,96 @@ export default function Home() {
     }
   }, [chats]);
 
+
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data }) => {
+      setAccountId(data.user?.id ?? "");
+      setAccountEmail(data.user?.email ?? "");
+    });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAccountId(session?.user?.id ?? "");
+      setAccountEmail(session?.user?.email ?? "");
+      if (!session) {
+        setCloudReady(false);
+        const signedOutChat: Chat = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
+        setChats([signedOutChat]); setActiveId(signedOutChat.id);
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!accountId) { setCloudReady(false); return; }
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    let cancelled = false;
+    async function loadCloudHistory() {
+      setCloudReady(false);
+      const { data: conversations, error: conversationError } = await supabase!
+        .from("pranesh_conversations").select("id,title,updated_at")
+        .eq("user_id", accountId).order("updated_at", { ascending: false });
+      if (cancelled) return;
+      if (conversationError) { setError("Cloud history could not be loaded: " + conversationError.message); return; }
+      if (conversations?.length) {
+        const ids = conversations.map(item => item.id);
+        const { data: cloudMessages, error: messageError } = await supabase!
+          .from("pranesh_messages").select("id,conversation_id,role,content,attachments,created_at")
+          .eq("user_id", accountId).in("conversation_id", ids).order("created_at", { ascending: true });
+        if (cancelled) return;
+        if (messageError) { setError("Cloud messages could not be loaded: " + messageError.message); return; }
+        const mapped: Chat[] = conversations.map(item => ({
+          id: item.id, title: item.title, updatedAt: new Date(item.updated_at).getTime(),
+          messages: (cloudMessages || []).filter(message => message.conversation_id === item.id).map(message => ({
+            id: message.id, role: message.role as "user" | "assistant", content: message.content,
+            attachments: (Array.isArray(message.attachments) ? message.attachments : []).map((file: {name?: string;type?: string}) => ({
+              name: file.name || "Attachment", type: file.type || "application/octet-stream", data: ""
+            }))
+          }))
+        }));
+        setChats(mapped); setActiveId(mapped[0]?.id || "");
+      } else {
+        // Never import browser-local history automatically: this device may have
+        // been used by another account. Start a clean private cloud conversation.
+        const fresh: Chat = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
+        const { error: createError } = await supabase!.from("pranesh_conversations").insert({
+          id: fresh.id, user_id: accountId, title: fresh.title
+        });
+        if (cancelled) return;
+        if (createError) { setError("A cloud conversation could not be created: " + createError.message); return; }
+        setChats([fresh]); setActiveId(fresh.id);
+      }
+      if (!cancelled) setCloudReady(true);
+    }
+    loadCloudHistory();
+    return () => { cancelled = true; };
+  }, [accountId]);
+
+  useEffect(() => {
+    if (!accountId || !cloudReady || !chats.length) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    const persist = async () => {
+      const conversations = chats.map(chat => ({
+        id: chat.id, user_id: accountId, title: chat.title || "New conversation",
+        updated_at: new Date(chat.updatedAt || Date.now()).toISOString()
+      }));
+      const { error: saveConversationsError } = await supabase.from("pranesh_conversations").upsert(conversations);
+      if (saveConversationsError) { setError("Cloud sync paused: " + saveConversationsError.message); return; }
+      const messageRows = chats.flatMap(chat => chat.messages.map(message => ({
+        id: message.id || crypto.randomUUID(), conversation_id: chat.id, user_id: accountId,
+        role: message.role, content: message.content || "",
+        attachments: (message.attachments || []).map(file => ({ name: file.name, type: file.type }))
+      })));
+      if (messageRows.length) {
+        const { error: saveMessagesError } = await supabase.from("pranesh_messages").upsert(messageRows);
+        if (saveMessagesError) setError("Cloud messages could not be saved: " + saveMessagesError.message);
+      }
+    };
+    persist();
+  }, [accountId, cloudReady, chats]);
+
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages.length, busy]);
 
   function newChat() {
@@ -68,6 +163,8 @@ export default function Home() {
   function selectChat(id: string) { setActiveId(id); setError(""); setSidebarOpen(false); }
 
   function deleteChat(id: string) {
+    const supabase = getSupabaseClient();
+    if (accountId && supabase) supabase.from("pranesh_conversations").delete().eq("id", id).then(({ error }) => { if (error) setError("Could not delete cloud conversation: " + error.message); });
     const remaining = chats.filter(c => c.id !== id);
     if (!remaining.length) {
       const next = { id: crypto.randomUUID(), title: "New conversation", messages: [], updatedAt: Date.now() };
@@ -122,7 +219,7 @@ export default function Home() {
   async function sendMessage(text = input) {
     const trimmed = text.trim();
     if ((!trimmed && !files.length) || busy || !activeId) return;
-    const outgoing: Message = { role: "user", content: trimmed, attachments: files };
+    const outgoing: Message = { id: crypto.randomUUID(), role: "user", content: trimmed, attachments: files };
     const history = [...messages, outgoing];
     setChats(prev => prev.map(c => c.id === activeId ? { ...c, title: c.messages.length ? c.title : (trimmed.slice(0, 42) || "Image conversation"), messages: history, updatedAt: Date.now() } : c));
     setInput(""); setFiles([]); setError(""); setBusy(true);
@@ -133,7 +230,7 @@ export default function Home() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "The request failed. Please try again.");
-      setChats(prev => prev.map(c => c.id === activeId ? { ...c, messages: [...c.messages, { role: "assistant", content: result.reply }], updatedAt: Date.now() } : c));
+      setChats(prev => prev.map(c => c.id === activeId ? { ...c, messages: [...c.messages, { id: crypto.randomUUID(), role: "assistant", content: result.reply }], updatedAt: Date.now() } : c));
     } catch (e) {
       const message = e instanceof Error ? e.message : "Something went wrong.";
       setError(message);
@@ -146,7 +243,7 @@ export default function Home() {
       <button className="new-chat" onClick={newChat}><Plus size={17}/> New chat <span>⌘ K</span></button>
       <div className="side-caption">YOUR WORKSPACE</div>
       <div className="chat-list">{chats.map(chat => <div className={chat.id === activeId ? "chat-row selected" : "chat-row"} key={chat.id}><button className="chat-select" onClick={() => selectChat(chat.id)}><MessageSquare size={15}/><span>{chat.title}</span></button><button className="delete-chat" onClick={() => deleteChat(chat.id)} aria-label="Delete conversation"><Trash2 size={14}/></button></div>)}</div>
-      <div className="sidebar-bottom"><div className="profile"><div className="profile-avatar">P</div><div><strong>Personal workspace</strong><small>Free plan · API usage may apply</small></div></div><p>Your conversations are saved in this browser.</p></div>
+      <div className="sidebar-bottom"><a className="account-entry" href="/account">{accountId ? "☁ Cloud sync · " + accountEmail : "Sign in · Account & cloud sync →"}</a><div className="profile"><div className="profile-avatar">P</div><div><strong>Personal workspace</strong><small>Free plan · API usage may apply</small></div></div><p>Your conversations are saved in this browser.</p></div>
     </aside>
     {sidebarOpen && <button className="scrim" onClick={() => setSidebarOpen(false)} aria-label="Close menu"/>}
     <section className="main-panel">
