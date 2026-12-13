@@ -45,6 +45,29 @@ export default function EngineeringLabPage(){
  const [running,setRunning]=useState(false);const [direction,setDirection]=useState("STOP");const [steering,setSteering]=useState("CENTER");
  const [obstacle,setObstacle]=useState(false);const [distance,setDistance]=useState(85);const [moisture,setMoisture]=useState(42);const [temperature,setTemperature]=useState(29);const [battery,setBattery]=useState(12.2);const [speed,setSpeed]=useState(0);
  const [notice,setNotice]=useState("Drag a part from the library onto the bench, or tap Add.");
+ const starterSketch = `// Pranesh AI · ESP32 motor test
+// Educational subset: pinMode, digitalWrite, analogWrite
+const int MOTOR_IN1 = 18;
+const int MOTOR_IN2 = 19;
+const int MOTOR_PWM = 21;
+
+void setup() {
+  pinMode(MOTOR_IN1, OUTPUT);
+  pinMode(MOTOR_IN2, OUTPUT);
+  pinMode(MOTOR_PWM, OUTPUT);
+  digitalWrite(MOTOR_IN1, HIGH);
+  digitalWrite(MOTOR_IN2, LOW);
+  analogWrite(MOTOR_PWM, 180);
+}
+
+void loop() {
+  // Change HIGH/LOW and PWM to test motor behaviour
+}`;
+ const [sketch,setSketch]=useState(starterSketch);
+ const [sketchStatus,setSketchStatus]=useState("Ready to run the supported Arduino-style commands.");
+ const [gpio,setGpio]=useState<Record<number,number>>({18:1,19:0,21:180,22:0});
+ const [sketchLogs,setSketchLogs]=useState<string[]>([]);
+ const [motorEnabled,setMotorEnabled]=useState(true);
  const [dragId,setDragId]=useState("");const [activeTab,setActiveTab]=useState("all");
  const ready=useMemo(()=>["esp32","uno"].some(id=>parts.some(p=>p.id===id))&&["driver","battery","motor"].every(id=>parts.some(p=>p.id===id)),[parts]);
  const pinOptions=useMemo(()=>parts.flatMap(p=>p.pins.map(q=>({value:p.name+" / "+q.label,label:p.name+" · "+q.label}))),[parts]);
@@ -56,6 +79,28 @@ export default function EngineeringLabPage(){
  function placeDragged(){const item=palette.find(p=>p.id===dragId);if(item)addPart(item);setDragId("");}
  function removePart(item:Part){setParts(old=>old.filter(p=>p.id!==item.id));setWires(old=>old.filter(w=>!w.from.startsWith(item.name+" / ")&&!w.to.startsWith(item.name+" / ")));setRunning(false);setNotice(item.name+" removed. Its wires were also removed.");}
  function connect(){if(!from||!to||from===to){setNotice("Select two different component pins.");return;}const w={id:makeId(),from,to};const issue=validateWire(w,parts);if(issue){setNotice("Connection warning: "+issue);return;}if(wires.some(x=>(x.from===from&&x.to===to)||(x.from===to&&x.to===from))){setNotice("That connection already exists.");return;}setWires(old=>[...old,w]);setNotice("Connection added. Run Circuit Check to review the full wiring.");}
+ function runSketch(){
+  const next:Record<number,number>={...gpio};
+  const errors:string[]=[];
+  const statements=sketch.split(/\r?\n/).map(line=>line.replace(/\/\*.*?\*\//g,"").replace(/\/\/.*$/,"").trim()).filter(Boolean);
+  const commands=statements.filter(line=>/^(digitalWrite|analogWrite)\s*\(/.test(line));
+  for(const line of commands){
+   const m=line.match(/^(digitalWrite|analogWrite)\s*\(\s*(\d+)\s*,\s*(HIGH|LOW|\d+)\s*\)\s*;?$/);
+   if(!m){errors.push("Unsupported command: "+line);continue;}
+   const pinNumber=Number(m[2]);
+   if(![18,19,21,22].includes(pinNumber)){errors.push("GPIO "+pinNumber+" is not exposed in this starter simulator.");continue;}
+   const value=m[1]==="digitalWrite"?(m[3]==="HIGH"?1:m[3]==="LOW"?0:NaN):Number(m[3]);
+   if(!Number.isFinite(value)||value<0||value>(m[1]==="analogWrite"?255:1)){errors.push("Invalid output value on GPIO "+pinNumber);continue;}
+   next[pinNumber]=value;
+  }
+  if(!commands.length)errors.push("No supported digitalWrite() or analogWrite() commands found.");
+  setGpio(next);setMotorEnabled(true);
+  const log=Object.entries(next).map(([p,v])=>"GPIO "+p+" → "+v).concat(errors);
+  setSketchLogs(log);setSketchStatus(errors.length?errors.join(" "):"Sketch subset executed. GPIO output states updated.");
+ }
+ function setGpioPin(pinNumber:number,value:number){setGpio(old=>({...old,[pinNumber]:value}));setSketchStatus("GPIO "+pinNumber+" manually set to "+value+".");}
+ const motorMode=gpio[18]===1&&gpio[19]===0?"FORWARD":gpio[18]===0&&gpio[19]===1?"REVERSE":gpio[18]===0&&gpio[19]===0?"COAST / STOP":"BRAKE";
+ const motorPwm=Math.max(0,Math.min(255,gpio[21]||0));
  function start(){if(!ready){setNotice("Add a controller, L298N driver, battery and DC motor first.");return;}if(obstacle){setNotice("Clear the obstacle before starting.");return;}if(issues.length){setNotice("Fix the wiring warnings before starting the simulated rover.");return;}setRunning(true);setDirection("FORWARD");setNotice("Virtual rover simulation running. No physical hardware is controlled.");}
  function stop(){setRunning(false);setDirection("STOP");setSteering("CENTER");setNotice("Emergency stop: virtual drive motors stopped.");}
  function steer(v:string){if(!running){setNotice("Start the simulation before steering.");return;}setSteering(v);setNotice("Steering set to "+v.toLowerCase()+".");}
@@ -79,6 +124,17 @@ export default function EngineeringLabPage(){
     <label className="eng-obstacle-toggle"><input type="checkbox" checked={obstacle} onChange={e=>{setObstacle(e.target.checked);if(e.target.checked){setRunning(false);setDirection("STOP");setSpeed(0);setNotice("Obstacle detected. Safety stop activated.");}else setNotice("Obstacle cleared. Restart the simulation when ready.");}}/><span><b>Insert obstacle in front of tractor</b><small>Tests the virtual emergency-stop response.</small></span><span className="eng-toggle">{obstacle?"ON":"OFF"}</span></label><div className="eng-notice"><CircleAlert size={15}/>{notice}</div>
    </section>
   </div>
+  <section className="eng-panel eng-logic-lab">
+   <div className="eng-panel-head"><div><small>04 / EMBEDDED LOGIC PLAYGROUND</small><h2>ESP32 GPIO & motor driver lab</h2></div><span className="eng-beta">SAFE COMMAND SUBSET</span></div>
+   <p className="eng-muted">Edit the example and run supported output statements. This is a small educational interpreter, not a full Arduino compiler or ESP32 emulator.</p>
+   <div className="eng-logic-grid">
+    <div className="eng-code-panel"><div className="eng-code-head"><span><Cpu size={14}/> main.ino</span><button onClick={()=>{setSketch(starterSketch);setSketchStatus("Starter sketch restored.");}}>Restore example</button></div><textarea spellCheck={false} aria-label="Arduino-style sketch editor" value={sketch} onChange={e=>setSketch(e.target.value)}/><div className="eng-code-actions"><button onClick={runSketch}><Play size={13}/> Run supported sketch</button><span>digitalWrite · analogWrite</span></div></div>
+    <div className="eng-gpio-panel"><div className="eng-connect-title"><Zap size={15}/> GPIO output monitor</div>{[18,19,21,22].map(pinNumber=><div className="eng-gpio-row" key={pinNumber}><b>GPIO {pinNumber}</b><span>{gpio[pinNumber]??0}</span>{pinNumber===21?<input aria-label="GPIO 21 PWM" type="range" min="0" max="255" value={gpio[21]??0} onChange={e=>setGpioPin(21,Number(e.target.value))}/>:<button className={(gpio[pinNumber]??0)?"gpio-high":""} onClick={()=>setGpioPin(pinNumber,(gpio[pinNumber]??0)?0:1)}>{(gpio[pinNumber]??0)?"HIGH":"LOW"}</button>}</div>)}<div className="eng-motor-state"><span>H-BRIDGE OUTPUT</span><b>{motorMode}</b><div className="eng-pwm-track"><i style={{width:(motorPwm/255*100)+"%"}}/></div><small>PWM throttle: {motorPwm}/255 · {Math.round(motorPwm/255*100)}%</small></div></div>
+   </div>
+   <div className="eng-logic-status"><Activity size={15}/><span>{sketchStatus}</span></div>
+   {sketchLogs.length>0&&<div className="eng-sketch-logs"><b>Execution output</b>{sketchLogs.map((line,i)=><span key={i}>{line}</span>)}</div>}
+   <div className="eng-motor-truth"><b>L298N-style direction truth table (simplified)</b><div><span>IN1</span><span>IN2</span><span>Result</span></div><div><span>LOW</span><span>LOW</span><span>Coast / stop</span></div><div><span>HIGH</span><span>LOW</span><span>Forward</span></div><div><span>LOW</span><span>HIGH</span><span>Reverse</span></div><div><span>HIGH</span><span>HIGH</span><span>Brake* </span></div><small>*Driver module behaviour depends on board wiring and datasheet. PWM and current limits are not electrically modelled here.</small></div>
+  </section>
   <section className="eng-checklist"><div><small>04 / PRE-FLIGHT CHECK</small><h2>Build requirements</h2><p>Basic drive modules are required to enable the virtual tractor. Real-world voltage, current and mechanical checks are still essential.</p></div><div className="eng-requirements">{requirements.map((r,i)=>{const ok=i===0?parts.some(p=>["esp32","uno"].includes(p.id)):parts.some(p=>p.id===["","driver","battery","motor"][i]);return <span className={ok?"ok":""} key={r}>{ok?<CheckCircle2 size={15}/>:<CircleAlert size={15}/>} {r}</span>})}</div><div className="eng-check-result">{ready?"Required virtual drive components detected. "+(issues.length?"Resolve wiring warnings to run.":""):"Add the missing drive components to enable Start."}</div></section>
   <footer className="eng-footer">PRANESH AI · ENGINEERING LAB <span>EDUCATIONAL SIMULATION — NOT A HARDWARE VALIDATION TOOL</span></footer>
  </main>;
