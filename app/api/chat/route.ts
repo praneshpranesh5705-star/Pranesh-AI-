@@ -84,6 +84,9 @@ function validateAttachment(file: Attachment) {
     return "An attachment is invalid. Please remove it and try again.";
   }
   if (file.name.length > 180) return "An attachment filename is too long.";
+  // Browser history intentionally stores attachment metadata without file bytes.
+  // Allow those historical references; the processing loop skips empty data.
+  if (!file.data) return null;
   if (!file.data.startsWith("data:") || !file.data.includes(";base64,")) {
     return "An attachment could not be read. Please attach it again.";
   }
