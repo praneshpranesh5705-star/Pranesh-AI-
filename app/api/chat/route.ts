@@ -13,7 +13,7 @@ const PROVIDERS: Record<string, { url: string; key: string | undefined; model: s
     label: "Google Gemini",
     url: "https://generativelanguage.googleapis.com/v1beta/models",
     key: process.env.GEMINI_API_KEY,
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   },
   groq: {
     label: "Groq",
